@@ -300,8 +300,9 @@ eventFrame:SetScript("OnEvent", function()
 		["name"] = "EmotesWheel",
 		["icon"] = EmotesWheel:GetAddonIcon(),
 		["dbtab"] = EmotesWheelDB,
-		["vTT"] = {{format("|T%s:16:16:0:0|t EmotesWheel", EmotesWheel:GetAddonIcon()), "v" .. EmotesWheel:GetVersion()}, {EmotesWheel:Trans("LID_LEFTCLICK"), EmotesWheel:Trans("LID_OPENSETTINGS")}, {EmotesWheel:Trans("LID_SHIFTRIGHTCLICK"), EmotesWheel:Trans("LID_HIDEMINIMAPBUTTON")}},
+		["vTT"] = {{format("|T%s:16:16:0:0|t EmotesWheel", EmotesWheel:GetAddonIcon()), "v" .. EmotesWheel:GetVersion()}, {EmotesWheel:Trans("LID_LEFTCLICK"), EmotesWheel:Trans("LID_OPENSETTINGS")}, {EmotesWheel:Trans("LID_RIGHTCLICK"), EmotesWheel:Trans("LID_OPENSETTINGS")}, {EmotesWheel:Trans("LID_SHIFTRIGHTCLICK"), EmotesWheel:Trans("LID_HIDEMINIMAPBUTTON")}},
 		["funcL"] = function() EmotesWheel:ToggleSettings() end,
+		["funcR"] = function() EmotesWheel:ToggleSettings() end,
 		["funcSR"] = function()
 			EmotesWheel:SetConfig("MMBTN", false)
 			EmotesWheel:HideMMBtn("EmotesWheel")
