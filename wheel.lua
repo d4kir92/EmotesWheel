@@ -92,6 +92,19 @@ function EmotesWheel:GetSlotEmote(index)
 	return EmotesWheel:GetConfig("SLOT" .. index, EmotesWheel.DEFAULTSLOTS[index] or "WAVE")
 end
 
+function EmotesWheel:GetSlotMacro(index)
+	return EmotesWheel:GetConfig("SLOT" .. index .. "MACRO", "")
+end
+
+function EmotesWheel:GetSlotIcon(index)
+	local token = EmotesWheel:GetSlotEmote(index)
+	if token == EmotesWheel.MACRO then
+		local icon = EmotesWheel:GetConfig("SLOT" .. index .. "ICON", nil)
+		if icon ~= nil and icon ~= "" then return icon end
+	end
+	return EmotesWheel:GetEmoteIcon(token)
+end
+
 local function Round(texture)
 	if texture.AddMaskTexture == nil then return end
 	local parent = texture:GetParent()
@@ -179,7 +192,7 @@ function EmotesWheel:BuildWheel()
 			slot:ClearAllPoints()
 			slot:SetPoint("CENTER", wheel, "CENTER", W.RADIUS * math.sin(angle), W.RADIUS * math.cos(angle))
 			slot.token = EmotesWheel:GetSlotEmote(i)
-			slot.Icon:SetTexture(EmotesWheel:GetEmoteIcon(slot.token))
+			slot.Icon:SetTexture(EmotesWheel:GetSlotIcon(i))
 			SetSlotActive(slot, false)
 			slot:Show()
 		elseif slot then
@@ -242,22 +255,33 @@ function EmotesWheel:CloseWheel()
 	if wheel == nil then return nil end
 	EmotesWheel:UpdateSelection()
 	local token = nil
-	if wheel.selected and wheel.selected > 0 and wheel.slots[wheel.selected] then token = wheel.slots[wheel.selected].token end
+	local index = nil
+	if wheel.selected and wheel.selected > 0 and wheel.slots[wheel.selected] then
+		index = wheel.selected
+		token = wheel.slots[index].token
+	end
+
 	if wheel.selected and wheel.slots[wheel.selected] then SetSlotActive(wheel.slots[wheel.selected], false) end
 	wheel.selected = nil
 	wheel:Hide()
-	return token
+	return token, index
 end
 
-local function ArmEmote(token)
+local function ArmEmote(token, index)
+	local macro = nil
+	if token == EmotesWheel.MACRO then
+		macro = index and EmotesWheel:GetSlotMacro(index) or ""
+		if strtrim(macro) == "" then token = nil end
+	end
+
 	if InCombatLockdown() then
-		if token and not EmotesWheel:PerformEmoteInsecure(token) then EmotesWheel:INFO(EmotesWheel:Trans("LID_NOTINCOMBAT")) end
+		if token and (macro or not EmotesWheel:PerformEmoteInsecure(token)) then EmotesWheel:INFO(EmotesWheel:Trans(macro and "LID_MACRONOTINCOMBAT" or "LID_NOTINCOMBAT")) end
 		return
 	end
 
 	if token then
 		keyButton:SetAttribute("type", "macro")
-		keyButton:SetAttribute("macrotext", EmotesWheel:GetEmoteSlash(token))
+		keyButton:SetAttribute("macrotext", macro or EmotesWheel:GetEmoteSlash(token))
 	else
 		keyButton:SetAttribute("type", nil)
 	end

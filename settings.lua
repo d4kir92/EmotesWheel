@@ -2,7 +2,15 @@ local _, EmotesWheel = ...
 EmotesWheel:SetAddonOutput()
 local ewset = nil
 local slotDropdowns = {}
+local slotMacros = {}
+local slotIcons = {}
+local picker = nil
+local iconList = nil
+local PICKCOLS = 10
+local PICKROWS = 7
+local PICKSIZE = 36
 local ADDED = "2026-11-20"
+local ADDEDMACRO = "2026-12-02"
 EmotesWheel.LANGUAGES = {{"English", "enUS"}, {"Deutsch", "deDE"}, {"Español (España)", "esES"}, {"Español (México)", "esMX"}, {"Français", "frFR"}, {"Italiano", "itIT"}, {"한국어", "koKR"}, {"Português (Brasil)", "ptBR"}, {"Русский", "ruRU"}, {"简体中文", "zhCN"}, {"繁體中文", "zhTW"}}
 EmotesWheel.LanguageNames = {}
 for _, info in ipairs(EmotesWheel.LANGUAGES) do
@@ -149,9 +157,170 @@ local function UpdateSlotRows()
 	ewset:SuspendLayout()
 	for i, holder in ipairs(slotDropdowns) do
 		ewset:SetElementShown(holder, i <= count)
+		local isMacro = i <= count and EmotesWheel:GetSlotEmote(i) == EmotesWheel.MACRO
+		if slotMacros[i] then ewset:SetElementShown(slotMacros[i], isMacro) end
+		if slotIcons[i] then
+			ewset:SetElementShown(slotIcons[i], isMacro)
+			slotIcons[i]:Refresh()
+		end
 	end
 
 	ewset:ResumeLayout()
+end
+
+local function GetIconList()
+	if iconList ~= nil then return iconList end
+	iconList = {}
+	local seen = {}
+	for _, name in ipairs({"GetLooseMacroIcons", "GetLooseMacroItemIcons", "GetMacroIcons", "GetMacroItemIcons"}) do
+		local func = _G[name]
+		if type(func) == "function" then
+			local list = {}
+			local ok, result = pcall(func, list)
+			if ok and type(result) == "table" then list = result end
+			for _, value in ipairs(list) do
+				local texture = tonumber(value) or ("Interface\\Icons\\" .. tostring(value))
+				if not seen[texture] then
+					seen[texture] = true
+					tinsert(iconList, texture)
+				end
+			end
+		end
+	end
+	return iconList
+end
+
+local function RefreshPicker()
+	local list = GetIconList()
+	local current = picker.slot and EmotesWheel:GetConfig("SLOT" .. picker.slot .. "ICON", nil)
+	for k, button in ipairs(picker.buttons) do
+		local index = picker.offset * PICKCOLS + k
+		if index == 1 then
+			button.texture = nil
+			button.Icon:SetTexture(EmotesWheel:GetEmoteIcon(EmotesWheel.MACRO))
+			button.Selected:SetShown(current == nil)
+			button:Show()
+		elseif list[index - 1] then
+			button.texture = list[index - 1]
+			button.Icon:SetTexture(button.texture)
+			button.Selected:SetShown(current == button.texture)
+			button:Show()
+		else
+			button:Hide()
+		end
+	end
+end
+
+local function CreatePicker()
+	picker = CreateFrame("Frame", "EmotesWheelIconPicker", UIParent, "BasicFrameTemplateWithInset")
+	picker:SetSize(PICKCOLS * (PICKSIZE + 4) + 44, PICKROWS * (PICKSIZE + 4) + 52)
+	picker:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+	picker:SetFrameStrata("DIALOG")
+	picker:SetToplevel(true)
+	picker:SetClampedToScreen(true)
+	picker:EnableMouse(true)
+	picker:SetMovable(true)
+	picker:RegisterForDrag("LeftButton")
+	picker:SetScript("OnDragStart", picker.StartMoving)
+	picker:SetScript("OnDragStop", picker.StopMovingOrSizing)
+	picker:Hide()
+	tinsert(UISpecialFrames, "EmotesWheelIconPicker")
+	picker.Title = picker:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	picker.Title:SetPoint("TOP", picker, "TOP", 0, -5)
+	picker.offset = 0
+	picker.buttons = {}
+	for row = 1, PICKROWS do
+		for col = 1, PICKCOLS do
+			local button = CreateFrame("Button", nil, picker)
+			button:SetSize(PICKSIZE, PICKSIZE)
+			button:SetPoint("TOPLEFT", picker, "TOPLEFT", 12 + (col - 1) * (PICKSIZE + 4), -32 - (row - 1) * (PICKSIZE + 4))
+			button.Icon = button:CreateTexture(nil, "ARTWORK")
+			button.Icon:SetAllPoints(button)
+			button.Selected = button:CreateTexture(nil, "OVERLAY")
+			button.Selected:SetTexture("Interface\\Buttons\\CheckButtonHilight")
+			button.Selected:SetBlendMode("ADD")
+			button.Selected:SetAllPoints(button)
+			button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+			button:SetScript("OnClick", function(sel)
+				EmotesWheel:SetConfig("SLOT" .. picker.slot .. "ICON", sel.texture)
+				EmotesWheel:BuildWheel()
+				if picker.onPick then picker.onPick() end
+				picker:Hide()
+			end)
+
+			tinsert(picker.buttons, button)
+		end
+	end
+
+	picker.Scroll = CreateFrame("Slider", nil, picker)
+	picker.Scroll:SetOrientation("VERTICAL")
+	picker.Scroll:SetWidth(16)
+	picker.Scroll:SetPoint("TOPRIGHT", picker, "TOPRIGHT", -10, -32)
+	picker.Scroll:SetPoint("BOTTOMRIGHT", picker, "BOTTOMRIGHT", -10, 12)
+	picker.Scroll.Bg = picker.Scroll:CreateTexture(nil, "BACKGROUND")
+	picker.Scroll.Bg:SetAllPoints(picker.Scroll)
+	picker.Scroll.Bg:SetColorTexture(0, 0, 0, 0.4)
+	picker.Scroll:SetThumbTexture("Interface\\Buttons\\UI-ScrollBar-Knob")
+	picker.Scroll:SetValueStep(1)
+	picker.Scroll:SetScript("OnValueChanged", function(_, value)
+		value = math.floor(value + 0.5)
+		if value == picker.offset then return end
+		picker.offset = value
+		RefreshPicker()
+	end)
+
+	picker:EnableMouseWheel(true)
+	picker:SetScript("OnMouseWheel", function(_, delta) picker.Scroll:SetValue(picker.offset - delta) end)
+	if ewset and ewset.HookScript then ewset:HookScript("OnHide", function() picker:Hide() end) end
+end
+
+local function OpenIconPicker(index, onPick)
+	if picker == nil then CreatePicker() end
+	local list = GetIconList()
+	local maxOffset = math.max(0, math.ceil((#list + 1) / PICKCOLS) - PICKROWS)
+	picker.slot = index
+	picker.onPick = onPick
+	picker.Title:SetText(format(EmotesWheel:Trans("LID_SLOTMACROICON"), index))
+	local current = EmotesWheel:GetConfig("SLOT" .. index .. "ICON", nil)
+	local offset = 0
+	if current ~= nil then
+		for i, texture in ipairs(list) do
+			if texture == current then
+				offset = math.min(maxOffset, math.floor(i / PICKCOLS))
+				break
+			end
+		end
+	end
+
+	picker.Scroll:SetMinMaxValues(0, maxOffset)
+	picker.Scroll:SetValue(offset)
+	picker.offset = offset
+	RefreshPicker()
+	picker:Show()
+	picker:Raise()
+end
+
+local function AddIconRow(index)
+	local label = format(EmotesWheel:Trans("LID_SLOTMACROICON"), index)
+	local holder = CreateFrame("Frame", nil, ewset.content)
+	holder:SetSize(math.max(1, ewset.contentWidth - 8), PICKSIZE + 4)
+	holder.Button = CreateFrame("Button", nil, holder)
+	holder.Button:SetSize(PICKSIZE, PICKSIZE)
+	holder.Button:SetPoint("LEFT", holder, "LEFT", 6, 0)
+	holder.Button.Icon = holder.Button:CreateTexture(nil, "ARTWORK")
+	holder.Button.Icon:SetAllPoints(holder.Button)
+	holder.Button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+	holder.Label = holder:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	holder.Label:SetPoint("LEFT", holder.Button, "RIGHT", 8, 0)
+	holder.Label:SetText(label)
+	function holder:Refresh()
+		holder.Button.Icon:SetTexture(EmotesWheel:GetSlotIcon(index))
+	end
+
+	holder.Button:SetScript("OnClick", function() OpenIconPicker(index, function() holder:Refresh() end) end)
+	holder:Refresh()
+	EmotesWheel.UI:Add(ewset, holder, PICKSIZE + 4, label, true, "SLOT" .. index .. "ICON", ADDEDMACRO)
+	return holder
 end
 
 local function BuildElements()
@@ -241,7 +410,20 @@ local function BuildElements()
 	AddCategory("EMOTES")
 	local choices = EmotesWheel:GetEmoteChoices()
 	for i = 1, #EmotesWheel.DEFAULTSLOTS do
-		slotDropdowns[i] = AddDropdown("SLOT" .. i, EmotesWheel.DEFAULTSLOTS[i], choices, function() EmotesWheel:BuildWheel() end, format(EmotesWheel:Trans("LID_SLOT"), i))
+		slotDropdowns[i] = AddDropdown("SLOT" .. i, EmotesWheel.DEFAULTSLOTS[i], choices, function()
+			EmotesWheel:BuildWheel()
+			UpdateSlotRows()
+		end, format(EmotesWheel:Trans("LID_SLOT"), i))
+
+		slotMacros[i] = ewset:AddEditbox({
+			["label"] = format(EmotesWheel:Trans("LID_SLOTMACRO"), i),
+			["search"] = "SLOT" .. i .. "MACRO",
+			["added"] = ADDEDMACRO,
+			["value"] = EmotesWheel:GetSlotMacro(i),
+			["func"] = function(value) EmotesWheel:SetConfig("SLOT" .. i .. "MACRO", value) end
+		})
+
+		slotIcons[i] = AddIconRow(i)
 	end
 
 	UpdateSlotRows()

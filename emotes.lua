@@ -38,8 +38,11 @@ EmotesWheel.EMOTEICONS = {
 	["OPENFIRE"] = "Spell_Fire_FlameBolt",
 	["FLEE"] = "Ability_Rogue_Sprint",
 	["HEALME"] = "Spell_Holy_Heal",
-	["OOM"] = "Spell_Shadow_ManaBurn"
+	["OOM"] = "Spell_Shadow_ManaBurn",
+	["MACRO"] = "INV_Scroll_03"
 }
+
+EmotesWheel.MACRO = "MACRO"
 
 local icons = {}
 function EmotesWheel:GetEmoteIcon(token)
@@ -69,6 +72,7 @@ function EmotesWheel:GetEmoteSlash(token)
 end
 
 function EmotesWheel:GetEmoteName(token)
+	if token == EmotesWheel.MACRO then return EmotesWheel:Trans("LID_MACRO") end
 	local slash = EmotesWheel:GetEmoteSlash(token)
 	if slash == nil then return "" end
 	local name = slash:gsub("^/", "")
@@ -87,6 +91,10 @@ function EmotesWheel:GetEmoteChoices()
 	end
 
 	table.sort(choices, function(a, b) return a["name"] < b["name"] end)
+	tinsert(choices, 1, {
+		["value"] = EmotesWheel.MACRO,
+		["label"] = "LID_MACRO"
+	})
 	return choices
 end
 
