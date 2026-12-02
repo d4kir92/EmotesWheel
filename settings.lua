@@ -9,6 +9,7 @@ local iconList = nil
 local PICKCOLS = 10
 local PICKROWS = 7
 local PICKSIZE = 36
+local RAIDMARKS = 8
 local ADDED = "2026-11-20"
 local ADDEDMACRO = "2026-12-02"
 EmotesWheel.LANGUAGES = {{"English", "enUS"}, {"Deutsch", "deDE"}, {"Español (España)", "esES"}, {"Español (México)", "esMX"}, {"Français", "frFR"}, {"Italiano", "itIT"}, {"한국어", "koKR"}, {"Português (Brasil)", "ptBR"}, {"Русский", "ruRU"}, {"简体中文", "zhCN"}, {"繁體中文", "zhTW"}}
@@ -200,8 +201,13 @@ local function RefreshPicker()
 			button.Icon:SetTexture(EmotesWheel:GetEmoteIcon(EmotesWheel.MACRO))
 			button.Selected:SetShown(current == nil)
 			button:Show()
-		elseif list[index - 1] then
-			button.texture = list[index - 1]
+		elseif index <= RAIDMARKS + 1 then
+			button.texture = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_" .. (index - 1)
+			button.Icon:SetTexture(button.texture)
+			button.Selected:SetShown(current == button.texture)
+			button:Show()
+		elseif list[index - PICKCOLS] then
+			button.texture = list[index - PICKCOLS]
 			button.Icon:SetTexture(button.texture)
 			button.Selected:SetShown(current == button.texture)
 			button:Show()
@@ -277,7 +283,7 @@ end
 local function OpenIconPicker(index, onPick)
 	if picker == nil then CreatePicker() end
 	local list = GetIconList()
-	local maxOffset = math.max(0, math.ceil((#list + 1) / PICKCOLS) - PICKROWS)
+	local maxOffset = math.max(0, math.ceil((#list + PICKCOLS) / PICKCOLS) - PICKROWS)
 	picker.slot = index
 	picker.onPick = onPick
 	picker.Title:SetText(format(EmotesWheel:Trans("LID_SLOTMACROICON"), index))
@@ -286,7 +292,7 @@ local function OpenIconPicker(index, onPick)
 	if current ~= nil then
 		for i, texture in ipairs(list) do
 			if texture == current then
-				offset = math.min(maxOffset, math.floor(i / PICKCOLS))
+				offset = math.min(maxOffset, math.floor((i + PICKCOLS - 1) / PICKCOLS))
 				break
 			end
 		end
@@ -415,6 +421,7 @@ local function BuildElements()
 			UpdateSlotRows()
 		end, format(EmotesWheel:Trans("LID_SLOT"), i))
 
+		slotIcons[i] = AddIconRow(i)
 		slotMacros[i] = ewset:AddEditbox({
 			["label"] = format(EmotesWheel:Trans("LID_SLOTMACRO"), i),
 			["search"] = "SLOT" .. i .. "MACRO",
@@ -422,8 +429,6 @@ local function BuildElements()
 			["value"] = EmotesWheel:GetSlotMacro(i),
 			["func"] = function(value) EmotesWheel:SetConfig("SLOT" .. i .. "MACRO", value) end
 		})
-
-		slotIcons[i] = AddIconRow(i)
 	end
 
 	UpdateSlotRows()
