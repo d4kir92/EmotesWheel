@@ -454,6 +454,7 @@ function EmotesWheel:InitSettings()
 	})
 
 	ewset.ewRefreshLanguageButton = EmotesWheel:AddLanguageButton(ewset)
+	ewset:AddDiscordFooter("https://discord.gg/SxTnDG6BPy")
 	BuildElements()
 end
 
