@@ -32,17 +32,25 @@ local function Hex(value, alpha)
 	return {tonumber(strsub(value, 1, 2), 16) / 255, tonumber(strsub(value, 3, 4), 16) / 255, tonumber(strsub(value, 5, 6), 16) / 255, alpha or 1}
 end
 
-EmotesWheel.DESIGNDEFAULT = "FOREVER"
-EmotesWheel.DESIGNORDER = {"FOREVER", "MATERIALDARK", "MATERIALLIGHT"}
+EmotesWheel.DESIGNDEFAULT = "modern"
+EmotesWheel.DESIGNORDER = {"modern", "materialdark", "materiallight", "forever"}
 EmotesWheel.DESIGNS = {
-	["FOREVER"] = {
+	["modern"] = {
+		["font"] = "Fonts\\ARIALN.TTF",
+		["background"] = Hex("111215", 0.78),
+		["border"] = Hex("383b42"),
+		["slot"] = Hex("202126", 0.95),
+		["active"] = Hex("5cc7fa"),
+		["centerText"] = Hex("5cc7fa")
+	},
+	["forever"] = {
 		["background"] = {0, 0, 0, 0.45},
 		["border"] = {0.8, 0.65, 0.2, 0.9},
 		["slot"] = {0.08, 0.08, 0.1, 0.85},
 		["active"] = {0.85, 0.6, 0.1, 0.95},
 		["centerText"] = {1, 1, 1, 1}
 	},
-	["MATERIALDARK"] = {
+	["materialdark"] = {
 		["font"] = "Fonts\\ARIALN.TTF",
 		["background"] = Hex("141218", 0.75),
 		["border"] = Hex("49454f"),
@@ -50,7 +58,7 @@ EmotesWheel.DESIGNS = {
 		["active"] = Hex("d0bcff"),
 		["centerText"] = Hex("d0bcff")
 	},
-	["MATERIALLIGHT"] = {
+	["materiallight"] = {
 		["font"] = "Fonts\\ARIALN.TTF",
 		["background"] = Hex("fef7ff", 0.75),
 		["border"] = Hex("cac4d0"),
@@ -62,6 +70,7 @@ EmotesWheel.DESIGNS = {
 
 function EmotesWheel:GetDesign()
 	local value = EmotesWheel:GetConfig("DESIGN", EmotesWheel.DESIGNDEFAULT)
+	if type(value) == "string" then value = string.lower(value) end
 	if EmotesWheel.DESIGNS[value] == nil then return EmotesWheel.DESIGNDEFAULT end
 	return value
 end
@@ -71,19 +80,21 @@ function EmotesWheel:GetDesignChoices()
 	for _, key in ipairs(EmotesWheel.DESIGNORDER) do
 		table.insert(choices, {
 			["value"] = key,
-			["label"] = "LID_DESIGN" .. key
+			["label"] = "LID_DESIGN" .. string.upper(key)
 		})
 	end
 	return choices
 end
 
 function EmotesWheel:GetColor(key)
-	local color = EmotesWheel.DESIGNS[EmotesWheel:GetDesign()][key] or EmotesWheel.DESIGNS[EmotesWheel.DESIGNDEFAULT][key]
+	local palette = EmotesWheel.DESIGNS[EmotesWheel:GetDesign()] or EmotesWheel.DESIGNS[EmotesWheel.DESIGNDEFAULT]
+	local color = palette[key] or EmotesWheel.DESIGNS[EmotesWheel.DESIGNDEFAULT][key]
 	return color[1], color[2], color[3], color[4]
 end
 
 local function ApplyFont(text, size, fontObject)
-	local font = EmotesWheel.DESIGNS[EmotesWheel:GetDesign()]["font"]
+	local palette = EmotesWheel.DESIGNS[EmotesWheel:GetDesign()] or EmotesWheel.DESIGNS[EmotesWheel.DESIGNDEFAULT]
+	local font = palette["font"]
 	text:SetFontObject(fontObject)
 	if font then text:SetFont(font, size, "") end
 end

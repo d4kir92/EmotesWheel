@@ -6,113 +6,16 @@ local slotMacros = {}
 local slotIcons = {}
 local picker = nil
 local iconList = nil
+local DEFAULT_WIDTH = 660
+local DEFAULT_HEIGHT = 540
+local MIN_WIDTH = 580
+local MIN_HEIGHT = 300
 local PICKCOLS = 10
 local PICKROWS = 7
 local PICKSIZE = 36
 local RAIDMARKS = 8
 local ADDED = "2026-11-20"
 local ADDEDMACRO = "2026-12-02"
-EmotesWheel.LANGUAGES = {{"English", "enUS"}, {"Deutsch", "deDE"}, {"Español (España)", "esES"}, {"Español (México)", "esMX"}, {"Français", "frFR"}, {"Italiano", "itIT"}, {"한국어", "koKR"}, {"Português (Brasil)", "ptBR"}, {"Русский", "ruRU"}, {"简体中文", "zhCN"}, {"繁體中文", "zhTW"}}
-EmotesWheel.LanguageNames = {}
-for _, info in ipairs(EmotesWheel.LANGUAGES) do
-	EmotesWheel.LanguageNames[info[2]] = info[1]
-end
-
-function EmotesWheel:GetLanguage()
-	local lang = type(EmotesWheelDB) == "table" and EmotesWheelDB["LANGUAGE"] or nil
-	if lang ~= nil and EmotesWheel.LanguageNames[lang] ~= nil then return lang end
-	if EmotesWheel.LanguageNames[GetLocale()] ~= nil then return GetLocale() end
-	return "enUS"
-end
-
-function EmotesWheel:GetLanguageName(lang)
-	lang = lang or EmotesWheel:GetLanguage()
-	return EmotesWheel.LanguageNames[lang] or lang
-end
-
-EmotesWheel.LibTrans = EmotesWheel.Trans
-function EmotesWheel:Trans(key, lang, ...)
-	return EmotesWheel.LibTrans(self, key, lang or EmotesWheel:GetLanguage(), ...)
-end
-
-function EmotesWheel:SetLanguage(lang)
-	if EmotesWheel.LanguageNames[lang] == nil or lang == EmotesWheel:GetLanguage() then return end
-	EmotesWheelDB = EmotesWheelDB or {}
-	if lang == GetLocale() then
-		EmotesWheelDB["LANGUAGE"] = nil
-	else
-		EmotesWheelDB["LANGUAGE"] = lang
-	end
-
-	EmotesWheel:RefreshLanguage()
-end
-
-function EmotesWheel:RefreshLanguage()
-	if ewset ~= nil then
-		ewset:RefreshLanguage()
-		if ewset.ewRefreshLanguageButton then ewset.ewRefreshLanguageButton() end
-	end
-
-	if EmotesWheel.WhatsNew then EmotesWheel.WhatsNew:RefreshLanguage() end
-end
-
-local function LanguageMenu(_, root)
-	root:CreateTitle(EmotesWheel:Trans("LID_LANGUAGE"))
-	for _, info in ipairs(EmotesWheel.LANGUAGES) do
-		local lang = info[2]
-		root:CreateRadio(format("%s (%s)", info[1], lang), function() return EmotesWheel:GetLanguage() == lang end, function() EmotesWheel:SetLanguage(lang) end)
-	end
-end
-
-function EmotesWheel:AddLanguageButton(win)
-	local parent = win.titleBar or win
-	local button
-	if EmotesWheel:GetWoWBuild() == "RETAIL" and EmotesWheel:CheckTemplates("WowStyle1DropdownTemplate") then
-		button = CreateFrame("DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
-		button:SetScale(0.8)
-		button:SetSize(162.5, 25)
-		button:SetPoint("TOPLEFT", parent, "TOPLEFT", 10, -1.25)
-		button:SetSelectionText(function() return EmotesWheel:GetLanguageName() end)
-		button:SetTooltip(function(tooltip) tooltip:SetText(EmotesWheel:Trans("LID_LANGUAGE")) end)
-		button:SetupMenu(LanguageMenu)
-	else
-		button = EmotesWheel:CreateButton(nil, parent)
-		button:SetSize(130, 20)
-		button:SetPoint("TOPLEFT", parent, "TOPLEFT", 7, -2)
-		button.Arrow = button:CreateTexture(nil, "OVERLAY")
-		button.Arrow:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
-		button.Arrow:SetSize(16, 16)
-		button.Arrow:SetPoint("RIGHT", button, "RIGHT", -2, 0)
-		button:SetScript("OnClick", function(sel)
-			if MenuUtil and MenuUtil.CreateContextMenu then
-				MenuUtil.CreateContextMenu(sel, LanguageMenu)
-			else
-				local current = 1
-				for index, info in ipairs(EmotesWheel.LANGUAGES) do
-					if info[2] == EmotesWheel:GetLanguage() then current = index end
-				end
-
-				EmotesWheel:SetLanguage(EmotesWheel.LANGUAGES[current % #EmotesWheel.LANGUAGES + 1][2])
-			end
-		end)
-
-		button:SetScript("OnEnter", function(sel)
-			GameTooltip:SetOwner(sel, "ANCHOR_RIGHT")
-			GameTooltip:SetText(EmotesWheel:Trans("LID_LANGUAGE"))
-			GameTooltip:Show()
-		end)
-
-		button:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	end
-
-	local function RefreshButton()
-		button:SetText(EmotesWheel:GetLanguageName())
-	end
-
-	RefreshButton()
-	win.Language = button
-	return RefreshButton
-end
 
 function EmotesWheel:ToggleSettings()
 	if ewset == nil then return end
@@ -131,11 +34,14 @@ local function SetCollapsed(key, collapsed)
 	EmotesWheelDB["COLLAPSED"][key] = collapsed and true or nil
 end
 
-local function AddCategory(key)
+local function AddCategory(key, label, navIcon, navSection)
 	ewset:AddCategory({
-		["label"] = "LID_" .. key,
+		["label"] = label or ("LID_" .. key),
 		["key"] = key,
-		["search"] = key
+		["search"] = key,
+		["level"] = 1,
+		["navIcon"] = navIcon,
+		["navSection"] = navSection
 	})
 end
 
@@ -217,6 +123,34 @@ local function RefreshPicker()
 	end
 end
 
+local function ApplyPickerTheme()
+	if picker == nil then return end
+	local p = EmotesWheel:GetUIPalette(EmotesWheel:GetDesign())
+	local modern = p.native ~= true
+	if picker.nativeChrome then
+		for _, obj in ipairs(picker.nativeChrome) do
+			if obj.SetAlpha then obj:SetAlpha(modern and 0 or 1) end
+		end
+	end
+
+	if picker.modernBg then
+		picker.modernBg:SetShown(modern)
+		if modern then
+			picker.modernBorder:Paint(p.windowBorder)
+			picker.modernFill:Paint(p.windowBg)
+		end
+	end
+
+	if picker.Title then picker.Title:SetTextColor(unpack(modern and (p.title or p.textActive) or {1, 0.82, 0})) end
+	if picker.Scroll and picker.Scroll.Bg then
+		if modern then
+			picker.Scroll.Bg:SetColorTexture(unpack(p.trackBg or p.control))
+		else
+			picker.Scroll.Bg:SetColorTexture(0, 0, 0, 0.4)
+		end
+	end
+end
+
 local function CreatePicker()
 	picker = CreateFrame("Frame", "EmotesWheelIconPicker", UIParent, "BasicFrameTemplateWithInset")
 	picker:SetSize(PICKCOLS * (PICKSIZE + 4) + 44, PICKROWS * (PICKSIZE + 4) + 52)
@@ -231,6 +165,24 @@ local function CreatePicker()
 	picker:SetScript("OnDragStop", picker.StopMovingOrSizing)
 	picker:Hide()
 	tinsert(UISpecialFrames, "EmotesWheelIconPicker")
+	picker.nativeChrome = {}
+	for _, key in ipairs({"Bg", "TitleBg", "TopTileStreaks", "NineSlice", "Inset", "InsetBg"}) do
+		if picker[key] then tinsert(picker.nativeChrome, picker[key]) end
+	end
+
+	for _, reg in ipairs({picker:GetRegions()}) do
+		if reg ~= picker.CloseButton then tinsert(picker.nativeChrome, reg) end
+	end
+
+	picker.modernBg = CreateFrame("Frame", nil, picker)
+	picker.modernBg:SetAllPoints(picker)
+	picker.modernBg:SetFrameLevel(math.max(0, picker:GetFrameLevel()))
+	picker.modernBg:EnableMouse(false)
+	picker.modernBorder = EmotesWheel.UI:CreateRoundShape(picker.modernBg, "BACKGROUND", -8, EmotesWheel.UI.RADIUS.window, picker.modernBg, 0)
+	picker.modernFill = EmotesWheel.UI:CreateRoundShape(picker.modernBg, "BACKGROUND", -7, EmotesWheel.UI.RADIUS.window - 1, picker.modernBg, 1)
+	picker.modernBorder:SetShown(true)
+	picker.modernFill:SetShown(true)
+	picker.modernBg:Hide()
 	picker.Title = picker:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	picker.Title:SetPoint("TOP", picker, "TOP", 0, -5)
 	picker.offset = 0
@@ -278,10 +230,12 @@ local function CreatePicker()
 	picker:EnableMouseWheel(true)
 	picker:SetScript("OnMouseWheel", function(_, delta) picker.Scroll:SetValue(picker.offset - delta) end)
 	if ewset and ewset.HookScript then ewset:HookScript("OnHide", function() picker:Hide() end) end
+	ApplyPickerTheme()
 end
 
 local function OpenIconPicker(index, onPick)
 	if picker == nil then CreatePicker() end
+	ApplyPickerTheme()
 	local list = GetIconList()
 	local maxOffset = math.max(0, math.ceil((#list + PICKCOLS) / PICKCOLS) - PICKROWS)
 	picker.slot = index
@@ -323,6 +277,16 @@ local function AddIconRow(index)
 		holder.Button.Icon:SetTexture(EmotesWheel:GetSlotIcon(index))
 	end
 
+	function holder:UpdateLabel()
+		local newLabel = format(EmotesWheel:Trans("LID_SLOTMACROICON"), index)
+		holder.Label:SetText(newLabel)
+		EmotesWheel.UI:SetLabel(holder.uiElement, newLabel)
+	end
+
+	function holder:ApplyTheme(p)
+		holder.Label:SetTextColor(unpack(p.labelText or p.text))
+	end
+
 	holder.Button:SetScript("OnClick", function() OpenIconPicker(index, function() holder:Refresh() end) end)
 	holder:Refresh()
 	EmotesWheel.UI:Add(ewset, holder, PICKSIZE + 4, label, true, "SLOT" .. index .. "ICON", ADDEDMACRO)
@@ -332,47 +296,46 @@ end
 local function BuildElements()
 	ewset:SuspendLayout()
 	ewset:AddSearch()
-	AddCategory("GENERAL")
-	ewset:AddCheckbox({
-		["label"] = "LID_MMBTN",
-		["search"] = "MMBTN",
-		["value"] = EmotesWheel:GetConfig("MMBTN", true),
-		["func"] = function(value)
-			EmotesWheel:SetConfig("MMBTN", value)
-			if value then
-				EmotesWheel:ShowMMBtn("EmotesWheel")
-			else
-				EmotesWheel:HideMMBtn("EmotesWheel")
-			end
+
+	AddCategory("EMOTES", "LID_EMOTES", "Interface\\Icons\\Ability_Hunter_Pet_Hyena", "LID_NAV_FEATURES")
+	local choices = EmotesWheel:GetEmoteChoices()
+	for i = 1, #EmotesWheel.DEFAULTSLOTS do
+		local slotIndex = i
+		local dd = AddDropdown("SLOT" .. slotIndex, EmotesWheel.DEFAULTSLOTS[slotIndex], choices, function()
+			EmotesWheel:BuildWheel()
+			UpdateSlotRows()
+		end, format(EmotesWheel:Trans("LID_SLOT"), slotIndex))
+
+		local origDropUpdate = dd.UpdateLabel
+		function dd:UpdateLabel()
+			if origDropUpdate then origDropUpdate(self) end
+			local text = format(EmotesWheel:Trans("LID_SLOT"), slotIndex)
+			self.Label:SetText(text)
+			EmotesWheel.UI:SetLabel(self.uiElement, text)
 		end
-	})
 
-	ewset:AddKeybind({
-		["label"] = "LID_KEYBIND",
-		["search"] = "KEYBIND",
-		["added"] = ADDED,
-		["value"] = EmotesWheel:GetConfig("KEYBIND", nil),
-		["func"] = function(value)
-			EmotesWheel:SetConfig("KEYBIND", value)
-			EmotesWheel:ApplyKeybind()
+		slotDropdowns[slotIndex] = dd
+		slotIcons[slotIndex] = AddIconRow(slotIndex)
+		ewset:AddRequirement(slotIcons[slotIndex], dd)
+		local macroBox = ewset:AddEditbox({
+			["label"] = format(EmotesWheel:Trans("LID_SLOTMACRO"), slotIndex),
+			["search"] = "SLOT" .. slotIndex .. "MACRO",
+			["added"] = ADDEDMACRO,
+			["value"] = EmotesWheel:GetSlotMacro(slotIndex),
+			["func"] = function(value) EmotesWheel:SetConfig("SLOT" .. slotIndex .. "MACRO", value) end
+		})
+
+		function macroBox:UpdateLabel()
+			local text = format(EmotesWheel:Trans("LID_SLOTMACRO"), slotIndex)
+			self.Label:SetText(text)
+			EmotesWheel.UI:SetLabel(self.uiElement, text)
 		end
-	})
 
-	if EmotesWheel.WhatsNew then EmotesWheel.WhatsNew:AddSettingsCheckbox(ewset, ADDED) end
+		slotMacros[slotIndex] = macroBox
+		ewset:AddRequirement(macroBox, dd)
+	end
 
-	AddDropdown("MODE", "HOLD", {
-		{
-			["value"] = "HOLD",
-			["label"] = "LID_MODEHOLD"
-		},
-		{
-			["value"] = "TOGGLE",
-			["label"] = "LID_MODETOGGLE"
-		}
-	})
-
-	AddCategory("WHEEL")
-	AddDropdown("DESIGN", EmotesWheel.DESIGNDEFAULT, EmotesWheel:GetDesignChoices(), function() EmotesWheel:BuildWheel() end, nil, ADDED)
+	AddCategory("WHEEL", "LID_WHEEL", "Interface\\Icons\\Spell_Shadow_Charm", "LID_NAV_APPEARANCE")
 	AddDropdown("POSITION", "CURSOR", {
 		{
 			["value"] = "CURSOR",
@@ -413,23 +376,40 @@ local function BuildElements()
 		end
 	})
 
-	AddCategory("EMOTES")
-	local choices = EmotesWheel:GetEmoteChoices()
-	for i = 1, #EmotesWheel.DEFAULTSLOTS do
-		slotDropdowns[i] = AddDropdown("SLOT" .. i, EmotesWheel.DEFAULTSLOTS[i], choices, function()
-			EmotesWheel:BuildWheel()
-			UpdateSlotRows()
-		end, format(EmotesWheel:Trans("LID_SLOT"), i))
+	AddCategory("BEHAVIOR", "LID_NAV_BEHAVIOR", "Interface\\Icons\\Ability_Tracking", "LID_NAV_BEHAVIOR")
+	ewset:AddKeybind({
+		["label"] = "LID_KEYBIND",
+		["search"] = "KEYBIND",
+		["added"] = ADDED,
+		["value"] = EmotesWheel:GetConfig("KEYBIND", nil),
+		["func"] = function(value)
+			EmotesWheel:SetConfig("KEYBIND", value)
+			EmotesWheel:ApplyKeybind()
+		end
+	})
 
-		slotIcons[i] = AddIconRow(i)
-		slotMacros[i] = ewset:AddEditbox({
-			["label"] = format(EmotesWheel:Trans("LID_SLOTMACRO"), i),
-			["search"] = "SLOT" .. i .. "MACRO",
-			["added"] = ADDEDMACRO,
-			["value"] = EmotesWheel:GetSlotMacro(i),
-			["func"] = function(value) EmotesWheel:SetConfig("SLOT" .. i .. "MACRO", value) end
-		})
-	end
+	AddDropdown("MODE", "HOLD", {
+		{
+			["value"] = "HOLD",
+			["label"] = "LID_MODEHOLD"
+		},
+		{
+			["value"] = "TOGGLE",
+			["label"] = "LID_MODETOGGLE"
+		}
+	})
+
+	AddCategory("GENERAL", "LID_GENERAL", "Interface\\Icons\\Trade_Engineering", "LID_NAV_ADDON")
+	ewset:AddAddonGeneralSettings({
+		["getDB"] = function() return EmotesWheelDB end,
+		["mmBtnName"] = "EmotesWheel",
+		["mmBtnKey"] = "MMBTN",
+		["mmBtnDefault"] = true,
+		["designAdded"] = "2026-12-28",
+		["compAdded"] = "2026-12-28",
+		["whatsNew"] = EmotesWheel.WhatsNew,
+		["whatsNewAdded"] = ADDED
+	})
 
 	UpdateSlotRows()
 	ewset:ResumeLayout()
@@ -439,11 +419,13 @@ function EmotesWheel:InitSettings()
 	ewset = EmotesWheel:CreateUIWindow({
 		["name"] = "EmotesWheelSettings",
 		["pTab"] = {"CENTER"},
-		["width"] = EmotesWheel:GetConfig("WINDOWWIDTH", 600),
-		["height"] = EmotesWheel:GetConfig("WINDOWHEIGHT", 520),
-		["minWidth"] = 460,
-		["minHeight"] = 240,
-		["navigation"] = true,
+		["width"] = math.max(MIN_WIDTH, EmotesWheel:GetConfig("WINDOWWIDTH", DEFAULT_WIDTH)),
+		["height"] = math.max(MIN_HEIGHT, EmotesWheel:GetConfig("WINDOWHEIGHT", DEFAULT_HEIGHT)),
+		["minWidth"] = MIN_WIDTH,
+		["minHeight"] = MIN_HEIGHT,
+		["navigation"] = "pages",
+		["navWidth"] = 192,
+		["design"] = EmotesWheel:GetDesign(),
 		["onResize"] = function(width, height)
 			EmotesWheel:SetConfig("WINDOWWIDTH", width)
 			EmotesWheel:SetConfig("WINDOWHEIGHT", height)
@@ -453,7 +435,6 @@ function EmotesWheel:InitSettings()
 		["title"] = EmotesWheel:GetSettingsTitle()
 	})
 
-	ewset.ewRefreshLanguageButton = EmotesWheel:AddLanguageButton(ewset)
 	ewset:AddDiscordFooter("https://discord.gg/SxTnDG6BPy")
 	BuildElements()
 end
@@ -469,8 +450,7 @@ function EmotesWheel:InitWhatsNew()
 		["title"] = EmotesWheel:GetSettingsTitle(),
 		["db"] = EmotesWheelDB["WHATSNEW"],
 		["since"] = ADDED,
-		["getSettings"] = function() return ewset end,
-		["addLanguageButton"] = function(win) return EmotesWheel:AddLanguageButton(win) end
+		["getSettings"] = function() return ewset end
 	})
 end
 
@@ -478,7 +458,31 @@ local eventFrame = CreateFrame("Frame")
 eventFrame:RegisterEvent("PLAYER_LOGIN")
 eventFrame:SetScript("OnEvent", function()
 	EmotesWheelDB = EmotesWheelDB or {}
+	if type(EmotesWheelDB["DESIGN"]) == "string" then
+		EmotesWheelDB["DESIGN"] = string.lower(EmotesWheelDB["DESIGN"])
+	end
+
 	EmotesWheel:SetVersion()
+	EmotesWheel:InitLanguage({
+		["getDB"] = function() return EmotesWheelDB end,
+		["key"] = "LANGUAGE",
+		["onChange"] = function()
+			if picker and picker:IsShown() and picker.slot then
+				picker.Title:SetText(format(EmotesWheel:Trans("LID_SLOTMACROICON"), picker.slot))
+			end
+		end
+	})
+
+	EmotesWheel:InitAddonDesign({
+		["getDB"] = function() return EmotesWheelDB end,
+		["key"] = "DESIGN",
+		["default"] = "modern",
+		["onChange"] = function()
+			EmotesWheel:BuildWheel()
+			ApplyPickerTheme()
+		end
+	})
+
 	EmotesWheel:InitWhatsNew()
 	EmotesWheel:InitSettings()
 	EmotesWheel:InitWheel()
@@ -488,16 +492,20 @@ eventFrame:SetScript("OnEvent", function()
 		["name"] = "EmotesWheel",
 		["icon"] = EmotesWheel:GetAddonIcon(),
 		["dbtab"] = EmotesWheelDB,
+		["addoncompEnabled"] = EmotesWheel:GetConfig("ADDONCOMPARTMENT", true),
 		["vTT"] = {{format("|T%s:16:16:0:0|t EmotesWheel", EmotesWheel:GetAddonIcon()), "v" .. EmotesWheel:GetVersion()}, {EmotesWheel:Trans("LID_LEFTCLICK"), EmotesWheel:Trans("LID_OPENSETTINGS")}, {EmotesWheel:Trans("LID_RIGHTCLICK"), EmotesWheel:Trans("LID_OPENSETTINGS")}, {EmotesWheel:Trans("LID_SHIFTRIGHTCLICK"), EmotesWheel:Trans("LID_HIDEMINIMAPBUTTON")}},
 		["funcL"] = function() EmotesWheel:ToggleSettings() end,
 		["funcR"] = function() EmotesWheel:ToggleSettings() end,
 		["funcSR"] = function()
 			EmotesWheel:SetConfig("MMBTN", false)
 			EmotesWheel:HideMMBtn("EmotesWheel")
+			if ewset and ewset.SyncMMBtn then ewset:SyncMMBtn("EmotesWheel", false) end
 		end,
 		["dbkey"] = "MMBTN"
 	})
 
 	if EmotesWheel:GetConfig("KEYBIND", nil) == nil then EmotesWheel:INFO(EmotesWheel:Trans("LID_NOKEYBIND")) end
-	C_Timer.After(2, function() EmotesWheel.WhatsNew:ShowIfNew() end)
+	C_Timer.After(2, function()
+		if EmotesWheel.WhatsNew and not InCombatLockdown() then EmotesWheel.WhatsNew:ShowIfNew() end
+	end)
 end)
